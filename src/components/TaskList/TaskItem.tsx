@@ -52,6 +52,7 @@ export function TaskItem({ task, lists, listColor, defaultExpanded = false, conf
         .map((t) => t.trim())
         .filter(Boolean),
       progress: editProgress,
+      completed: editProgress >= 100,
       archived: editArchived,
       suspended: editSuspended,
     });
@@ -261,13 +262,22 @@ export function TaskItem({ task, lists, listColor, defaultExpanded = false, conf
         </button>
       </div>
 
-      {/* 进度条 */}
-      <div className={styles.progressBar}>
-        <div
-          className={styles.progressFill}
-          style={{ width: `${task.progress}%` }}
-        />
-      </div>
+      {/* 进度条（可拖动 / 点击 / 键盘调整） */}
+      <input
+        type="range"
+        className={styles.progressSlider}
+        min={0}
+        max={100}
+        step={5}
+        value={task.progress}
+        style={{ '--p': `${task.progress}%` } as React.CSSProperties}
+        title="调整进度"
+        aria-label={`${task.title} 进度 ${task.progress}%`}
+        onChange={(e) => {
+          const value = Number(e.target.value);
+          onUpdate(task.id, { progress: value, completed: value >= 100 });
+        }}
+      />
       <span className={styles.progressText}>{task.progress}%</span>
 
       {expanded && task.note && (
