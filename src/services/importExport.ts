@@ -1,4 +1,5 @@
 import type { AppData, ImportMode, TodoTask } from '@/types';
+import { DEFAULT_SETTINGS } from '@/types';
 import { sanitizeTask } from '@/services/storage';
 
 const FILE_PREFIX = 'easy-todo-backup';
@@ -138,6 +139,7 @@ export function readImportFile(file: File): Promise<AppData> {
 function sanitizeImportedData(data: AppData): AppData {
   return {
     ...data,
+    settings: { ...DEFAULT_SETTINGS, ...(data.settings && typeof data.settings === 'object' ? data.settings : {}) },
     lists: (data.lists ?? []).map((l) => ({
       id: l.id ?? '',
       name: l.name ?? '',

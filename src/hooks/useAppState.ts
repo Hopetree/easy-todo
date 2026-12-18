@@ -18,6 +18,7 @@ import {
   reorderTasks,
 } from '@/services/storage';
 import { applyImport, generateWeeklyText, exportData, exportCSV } from '@/services/importExport';
+import { performBackup } from '@/services/backup';
 
 export function useAppState() {
   const [data, setData] = useState<AppData>(() => loadData());
@@ -147,6 +148,11 @@ export function useAppState() {
     [],
   );
 
+  const handleBackupNow = useCallback(async () => {
+    saveDataImmediate(data);
+    return performBackup(data, 'manual');
+  }, [data]);
+
   // ==========================================================
   // 设置操作
   // ==========================================================
@@ -225,6 +231,7 @@ export function useAppState() {
     handleGenerateWeekly,
     handleExportCSV,
     handleImport,
+    handleBackupNow,
     handleUpdateSettings,
     filteredTasks,
     allTags,

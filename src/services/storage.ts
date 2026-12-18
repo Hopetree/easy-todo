@@ -1,7 +1,8 @@
 import type { AppData, TodoList, TodoTask } from '@/types';
 import { DEFAULT_SETTINGS } from '@/types';
+import { DATA_STORAGE_KEY, mirrorDataToExtensionStorage } from '@/services/extensionStorage';
 
-const STORAGE_KEY = 'easy-todo-data';
+const STORAGE_KEY = DATA_STORAGE_KEY;
 const CURRENT_VERSION = 1;
 
 function getDefaultData(): AppData {
@@ -126,6 +127,7 @@ export function saveData(data: AppData): void {
     } catch (e) {
       console.error('Failed to save data:', e);
     }
+    mirrorDataToExtensionStorage(data);
   }, 300);
 }
 
@@ -136,6 +138,7 @@ export function saveDataImmediate(data: AppData): void {
   } catch (e) {
     console.error('Failed to save data:', e);
   }
+  mirrorDataToExtensionStorage(data);
 }
 
 // ============================================================
