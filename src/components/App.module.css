@@ -8,6 +8,14 @@
   background: #f8fafc;
 }
 
+/* 独立标签页打开时铺满视口 */
+.standalone {
+  width: 100%;
+  max-width: 960px;
+  height: 100vh;
+  margin: 0 auto;
+}
+
 .header {
   display: flex;
   align-items: center;

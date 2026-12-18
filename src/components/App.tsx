@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { browser } from 'wxt/browser';
 import type { AppView } from '@/types';
 import { useAppState } from '@/hooks/useAppState';
 import { ListManager } from './ListManager';
@@ -12,13 +13,30 @@ import { DataPage } from './DataPage';
 import { IconSettings, IconArchive, IconClipboard, IconDownload } from './Icon';
 import styles from './App.module.css';
 
+const APP_VIEWS: AppView[] = ['main', 'settings', 'archive', 'weekly', 'data'];
+
+function getInitialView(): AppView {
+  const raw = new URLSearchParams(window.location.search).get('view');
+  return raw && (APP_VIEWS as string[]).includes(raw) ? (raw as AppView) : 'main';
+}
+
+// 数据管理页必须在独立标签页打开：扩展 popup 中打开文件选择器会导致弹窗失焦关闭
+function openDataPage(): void {
+  const url = new URL('/popup.html?view=data', window.location.href).href;
+  void browser.tabs.create({ url }).catch(() => {
+    window.open(url, '_blank');
+  });
+}
+
 export function App() {
   const state = useAppState();
-  const [view, setView] = useState<AppView>('main');
+  const [view, setView] = useState<AppView>(getInitialView);
+  const isStandalone = new URLSearchParams(window.location.search).has('view');
+  const appClass = `${styles.app} ${isStandalone ? styles.standalone : ''}`;
 
   if (view === 'archive') {
     return (
-      <div className={styles.app}>
+      <div className={appClass}>
         <ArchiveView
           tasks={state.data.tasks}
           lists={state.data.lists}
@@ -33,7 +51,7 @@ export function App() {
 
   if (view === 'weekly') {
     return (
-      <div className={styles.app}>
+      <div className={appClass}>
         <WeeklyReport
           onGenerateWeekly={state.handleGenerateWeekly}
           onBack={() => setView('main')}
@@ -44,7 +62,7 @@ export function App() {
 
   if (view === 'data') {
     return (
-      <div className={styles.app}>
+      <div className={appClass}>
         <DataPage
           data={state.data}
           onExport={state.handleExport}
@@ -58,10 +76,11 @@ export function App() {
 
   if (view === 'settings') {
     return (
-      <div className={styles.app}>
+      <div className={appClass}>
         <Settings
           settings={state.data.settings}
           onUpdateSettings={state.handleUpdateSettings}
+          onBackupNow={state.handleBackupNow}
           onBack={() => setView('main')}
         />
       </div>
@@ -69,7 +88,7 @@ export function App() {
   }
 
   return (
-    <div className={styles.app}>
+    <div className={appClass}>
       <header className={styles.header}>
         <h1 className={styles.title}>{state.data.settings?.appTitle ?? 'Easy Todo'}</h1>
         <button
@@ -88,8 +107,8 @@ export function App() {
         </button>
         <button
           className={styles.settingsBtn}
-          onClick={() => setView('data')}
-          title="数据管理"
+          onClick={openDataPage}
+          title="数据管理（新标签页打开）"
         >
           <IconDownload size={18} />
         </button>
