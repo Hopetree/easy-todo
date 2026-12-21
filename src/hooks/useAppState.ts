@@ -18,7 +18,7 @@ import {
   reorderTasks,
 } from '@/services/storage';
 import { applyImport, generateWeeklyText, exportData, exportCSV } from '@/services/importExport';
-import { performBackup } from '@/services/backup';
+import { performBackup, runBackupIfDue, syncAutoBackupAlarm } from '@/services/backup';
 
 export function useAppState() {
   const [data, setData] = useState<AppData>(() => loadData());
@@ -43,6 +43,20 @@ export function useAppState() {
   useEffect(() => {
     saveData(data);
   }, [data]);
+
+  // 设置变更立即落盘并镜像，避免 300ms 防抖期间关闭 popup 导致 chrome.storage.local 未更新
+  useEffect(() => {
+    saveDataImmediate(data);
+  }, [data.settings]);
+
+  // 自动备份配置变更时直接同步定时任务，不依赖 background 唤醒时序
+  useEffect(() => {
+    void syncAutoBackupAlarm(data);
+    if (data.settings?.autoBackupEnabled) {
+      void runBackupIfDue(data);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.settings?.autoBackupEnabled, data.settings?.autoBackupFrequency]);
 
   // ==========================================================
   // 列表操作

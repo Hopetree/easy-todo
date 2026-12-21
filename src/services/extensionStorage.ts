@@ -9,13 +9,14 @@ export const BACKUP_META_KEY = 'easy-todo-auto-backup-meta';
 // 数据镜像（localStorage → chrome.storage.local）
 // 背景 service worker 无法读取扩展页面的 localStorage，需同步一份到 storage.local
 // ============================================================
-export function mirrorDataToExtensionStorage(data: AppData): void {
+export async function mirrorDataToExtensionStorage(data: AppData): Promise<void> {
   try {
     const storageArea = browser?.storage?.local;
-    if (!storageArea?.set) return;
-    void Promise.resolve(storageArea.set({ [DATA_STORAGE_KEY]: data })).catch((e: unknown) => {
-      console.warn('[easy-todo] 同步数据到扩展存储失败:', e);
-    });
+    if (!storageArea?.set) {
+      console.warn('[easy-todo] chrome.storage.local 不可用，跳过数据镜像');
+      return;
+    }
+    await storageArea.set({ [DATA_STORAGE_KEY]: data });
   } catch (e) {
     console.warn('[easy-todo] 同步数据到扩展存储失败:', e);
   }

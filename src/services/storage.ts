@@ -127,7 +127,7 @@ export function saveData(data: AppData): void {
     } catch (e) {
       console.error('Failed to save data:', e);
     }
-    mirrorDataToExtensionStorage(data);
+    void mirrorDataToExtensionStorage(data);
   }, 300);
 }
 
@@ -138,7 +138,7 @@ export function saveDataImmediate(data: AppData): void {
   } catch (e) {
     console.error('Failed to save data:', e);
   }
-  mirrorDataToExtensionStorage(data);
+  void mirrorDataToExtensionStorage(data);
 }
 
 // ============================================================

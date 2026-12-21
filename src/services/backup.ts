@@ -83,9 +83,9 @@ export async function performBackup(data: AppData, trigger: BackupTrigger): Prom
   return meta;
 }
 
-export async function syncAutoBackupAlarm(): Promise<void> {
+export async function syncAutoBackupAlarm(dataOverride?: AppData | null): Promise<void> {
   try {
-    const data = await getStoredData();
+    const data = dataOverride ?? await getStoredData();
     const enabled = data?.settings?.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
 
     if (!enabled) {
@@ -122,10 +122,10 @@ export async function runScheduledBackup(): Promise<void> {
   }
 }
 
-// 浏览器启动或扩展安装/更新时检查是否有过期备份需要补一次
-export async function runBackupIfDue(): Promise<void> {
+// 浏览器启动、扩展安装/更新或开启自动备份时检查是否有过期备份需要补一次
+export async function runBackupIfDue(dataOverride?: AppData | null): Promise<void> {
   try {
-    const data = await getStoredData();
+    const data = dataOverride ?? await getStoredData();
     if (!data) return;
 
     const enabled = data.settings?.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
