@@ -18,7 +18,7 @@ import {
   reorderTasks,
 } from '@/services/storage';
 import { applyImport, generateWeeklyText, exportData, exportCSV } from '@/services/importExport';
-import { performBackup, runBackupIfDue, syncAutoBackupAlarm } from '@/services/backup';
+import { requestBackupIfDue, requestManualBackup, syncAutoBackupAlarm } from '@/services/backup';
 
 export function useAppState() {
   const [data, setData] = useState<AppData>(() => loadData());
@@ -53,7 +53,7 @@ export function useAppState() {
   useEffect(() => {
     void syncAutoBackupAlarm(data);
     if (data.settings?.autoBackupEnabled) {
-      void runBackupIfDue(data);
+      void requestBackupIfDue(data);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.settings?.autoBackupEnabled, data.settings?.autoBackupFrequency]);
@@ -164,7 +164,7 @@ export function useAppState() {
 
   const handleBackupNow = useCallback(async () => {
     saveDataImmediate(data);
-    return performBackup(data, 'manual');
+    return requestManualBackup(data);
   }, [data]);
 
   // ==========================================================

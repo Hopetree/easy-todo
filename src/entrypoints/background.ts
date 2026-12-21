@@ -1,9 +1,12 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
 import type { AppData } from '@/types';
-import { DATA_STORAGE_KEY } from '@/services/extensionStorage';
+import { DATA_STORAGE_KEY, getStoredData } from '@/services/extensionStorage';
 import {
   AUTO_BACKUP_ALARM_NAME,
+  BACKUP_IF_DUE_MESSAGE,
+  BACKUP_NOW_MESSAGE,
+  performBackup,
   runBackupIfDue,
   runScheduledBackup,
   syncAutoBackupAlarm,
@@ -37,6 +40,40 @@ export default defineBackground(() => {
     if (alarm.name === AUTO_BACKUP_ALARM_NAME) {
       void runScheduledBackup();
     }
+  });
+
+  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    const type = (message as { type?: string } | null)?.type;
+
+    if (type === BACKUP_NOW_MESSAGE) {
+      const data = (message as { data?: AppData }).data;
+      void (async () => {
+        const targetData = data ?? (await getStoredData());
+        if (!targetData) {
+          sendResponse({
+            lastBackupAt: null,
+            lastStatus: 'error',
+            lastError: '未找到可备份的数据',
+            trigger: 'manual',
+          });
+          return;
+        }
+        const meta = await performBackup(targetData, 'manual');
+        sendResponse(meta);
+      })();
+      return true;
+    }
+
+    if (type === BACKUP_IF_DUE_MESSAGE) {
+      const data = (message as { data?: AppData }).data;
+      void (async () => {
+        await runBackupIfDue(data ?? null);
+        sendResponse({ ok: true });
+      })();
+      return true;
+    }
+
+    return;
   });
 
   void syncAutoBackupAlarm();

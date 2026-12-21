@@ -2,9 +2,12 @@ import { browser } from 'wxt/browser';
 import type { AppData, AutoBackupFrequency, BackupMeta, BackupTrigger } from '@/types';
 import { DEFAULT_AUTO_BACKUP_PATH, DEFAULT_SETTINGS } from '@/types';
 import { getBackupMeta, getStoredData, setBackupMeta } from '@/services/extensionStorage';
+import { downloadBackupFile } from '@/services/backupDownload';
 
 export const AUTO_BACKUP_ALARM_NAME = 'easy-todo-auto-backup';
 export const AUTO_BACKUP_PATH = DEFAULT_AUTO_BACKUP_PATH;
+export const BACKUP_NOW_MESSAGE = 'easy-todo-backup-now';
+export const BACKUP_IF_DUE_MESSAGE = 'easy-todo-backup-if-due';
 
 // 校验并规范化相对下载目录的备份路径；不合法返回错误提示，合法返回 null
 export function getAutoBackupPathError(input: string): string | null {
@@ -40,18 +43,10 @@ export function getBackupIntervalMinutes(frequency: AutoBackupFrequency): number
   return FREQUENCY_MINUTES[frequency] ?? FREQUENCY_MINUTES.daily;
 }
 
-function encodeBase64Utf8(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
+let backupInFlight: Promise<BackupMeta> | null = null;
 
-export async function performBackup(data: AppData, trigger: BackupTrigger): Promise<BackupMeta> {
-  const now = new Date().toISOString();
+async function executeBackup(data: AppData, trigger: BackupTrigger): Promise<BackupMeta> {
+  const startedAt = new Date().toISOString();
   let meta: BackupMeta;
 
   try {
@@ -61,18 +56,16 @@ export async function performBackup(data: AppData, trigger: BackupTrigger): Prom
       throw new Error('自动备份路径无效，请使用相对于下载目录的路径');
     }
 
-    const payload = JSON.stringify({ ...data, exportedAt: now }, null, 2);
-    const url = `data:application/json;base64,${encodeBase64Utf8(payload)}`;
-    await browser.downloads.download({
-      url,
-      filename,
-      conflictAction: 'overwrite',
-      saveAs: false,
-    });
-    meta = { lastBackupAt: now, lastStatus: 'success', trigger };
+    const payload = JSON.stringify({ ...data, exportedAt: startedAt }, null, 2);
+    const result = await downloadBackupFile(payload, filename);
+    if (!result.ok) {
+      throw new Error(result.error ?? '下载失败');
+    }
+
+    meta = { lastBackupAt: new Date().toISOString(), lastStatus: 'success', trigger };
   } catch (e) {
     meta = {
-      lastBackupAt: now,
+      lastBackupAt: new Date().toISOString(),
       lastStatus: 'error',
       lastError: e instanceof Error ? e.message : String(e),
       trigger,
@@ -81,6 +74,55 @@ export async function performBackup(data: AppData, trigger: BackupTrigger): Prom
 
   await setBackupMeta(meta);
   return meta;
+}
+
+// 同一时间只执行一个备份，避免快速切换设置/手动点击时重复下载
+export function performBackup(data: AppData, trigger: BackupTrigger): Promise<BackupMeta> {
+  if (backupInFlight) return backupInFlight;
+
+  backupInFlight = executeBackup(data, trigger).finally(() => {
+    backupInFlight = null;
+  });
+  return backupInFlight;
+}
+
+export async function requestManualBackup(data: AppData): Promise<BackupMeta> {
+  // 页面具备 Blob 能力但浏览器不支持 offscreen（如 Firefox/旧 Chromium）时直接页面内 blob 下载
+  if (typeof URL.createObjectURL === 'function' && !browser.offscreen) {
+    return performBackup(data, 'manual');
+  }
+
+  try {
+    const response = (await browser.runtime.sendMessage({
+      type: BACKUP_NOW_MESSAGE,
+      data,
+    })) as BackupMeta | undefined;
+
+    if (response && typeof response.lastStatus === 'string') {
+      return response;
+    }
+  } catch (e) {
+    console.warn('[easy-todo] 后台立即备份失败，改为页面内执行:', e);
+  }
+
+  return performBackup(data, 'manual');
+}
+
+export async function requestBackupIfDue(data: AppData): Promise<void> {
+  if (typeof URL.createObjectURL === 'function' && !browser.offscreen) {
+    await runBackupIfDue(data);
+    return;
+  }
+
+  try {
+    await browser.runtime.sendMessage({
+      type: BACKUP_IF_DUE_MESSAGE,
+      data,
+    });
+  } catch (e) {
+    console.warn('[easy-todo] 后台补备份请求失败，改为页面内执行:', e);
+    await runBackupIfDue(data);
+  }
 }
 
 export async function syncAutoBackupAlarm(dataOverride?: AppData | null): Promise<void> {
