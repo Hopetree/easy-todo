@@ -33,6 +33,15 @@ export function normalizeAutoBackupPath(input: string): string | null {
   return input.trim().replace(/\\/g, '/').split('/').filter(Boolean).join('/');
 }
 
+// 判断是否已有用户录入的数据：默认只有「默认列表」且无任务时视为空数据
+export function hasBackupData(data: AppData): boolean {
+  if (data.tasks.length > 0) return true;
+  if (data.lists.length > 1) return true;
+  const list = data.lists[0];
+  if (!list) return false;
+  return list.name !== '默认列表' || list.color !== '#3b82f6';
+}
+
 const FREQUENCY_MINUTES: Record<AutoBackupFrequency, number> = {
   hourly: 60,
   daily: 1440,
@@ -183,16 +192,16 @@ export async function syncAutoBackupAlarm(dataOverride?: AppData | null): Promis
 export async function runScheduledBackup(): Promise<void> {
   try {
     const data = await getStoredData();
-    if (!data) {
-      await recordBackupError('未找到可备份的数据', 'alarm');
-      return;
-    }
+    if (!data) return;
 
     const enabled = data.settings?.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
     if (!enabled) {
       await browser.alarms.clear(AUTO_BACKUP_ALARM_NAME);
       return;
     }
+
+    // 默认空数据不执行自动备份，手动备份不受影响
+    if (!hasBackupData(data)) return;
 
     await performBackup(data, 'alarm');
   } catch (e) {
@@ -209,6 +218,9 @@ export async function runBackupIfDue(dataOverride?: AppData | null): Promise<voi
 
     const enabled = data.settings?.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
     if (!enabled) return;
+
+    // 默认空数据不执行自动备份，手动备份不受影响
+    if (!hasBackupData(data)) return;
 
     const frequency = data.settings?.autoBackupFrequency ?? DEFAULT_SETTINGS.autoBackupFrequency;
     const intervalMs = getBackupIntervalMinutes(frequency) * 60 * 1000;

@@ -224,6 +224,15 @@ export function Settings({ settings, onUpdateSettings, onBackupNow, onBack }: Pr
 
             <div className={styles.row}>
               <div className={styles.label}>
+                <span className={styles.labelText}>备份条件</span>
+                <span className={styles.labelHint}>
+                  仅当已录入任务或自定义列表时才执行自动备份；仅有默认列表且无任务时不会自动备份，手动备份不受影响。
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.row}>
+              <div className={styles.label}>
                 <span className={styles.labelText}>备份频率</span>
                 <span className={styles.labelHint}>自动备份的执行间隔</span>
               </div>
