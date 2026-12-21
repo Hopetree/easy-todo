@@ -80,7 +80,6 @@ export function App() {
         <Settings
           settings={state.data.settings}
           onUpdateSettings={state.handleUpdateSettings}
-          onBackupNow={state.handleBackupNow}
           onBack={() => setView('main')}
         />
       </div>

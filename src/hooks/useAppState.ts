@@ -18,7 +18,6 @@ import {
   reorderTasks,
 } from '@/services/storage';
 import { applyImport, generateWeeklyText, exportData, exportCSV } from '@/services/importExport';
-import { requestBackupIfDue, requestManualBackup, syncAutoBackupAlarm } from '@/services/backup';
 
 export function useAppState() {
   const [data, setData] = useState<AppData>(() => loadData());
@@ -43,20 +42,6 @@ export function useAppState() {
   useEffect(() => {
     saveData(data);
   }, [data]);
-
-  // 设置变更立即落盘并镜像，避免 300ms 防抖期间关闭 popup 导致 chrome.storage.local 未更新
-  useEffect(() => {
-    saveDataImmediate(data);
-  }, [data.settings]);
-
-  // 自动备份配置变更时直接同步定时任务，不依赖 background 唤醒时序
-  useEffect(() => {
-    void syncAutoBackupAlarm(data);
-    if (data.settings?.autoBackupEnabled) {
-      void requestBackupIfDue(data);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.settings?.autoBackupEnabled, data.settings?.autoBackupFrequency]);
 
   // ==========================================================
   // 列表操作
@@ -130,18 +115,18 @@ export function useAppState() {
   // ==========================================================
   // 导入导出
   // ==========================================================
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     saveDataImmediate(data);
-    exportData(data);
+    await exportData(data);
   }, [data]);
 
   const handleGenerateWeekly = useCallback((): string => {
     return generateWeeklyText(data);
   }, [data]);
 
-  const handleExportCSV = useCallback(() => {
+  const handleExportCSV = useCallback(async () => {
     saveDataImmediate(data);
-    exportCSV(data);
+    await exportCSV(data);
   }, [data]);
 
   const handleImport = useCallback(
@@ -161,11 +146,6 @@ export function useAppState() {
     },
     [],
   );
-
-  const handleBackupNow = useCallback(async () => {
-    saveDataImmediate(data);
-    return requestManualBackup(data);
-  }, [data]);
 
   // ==========================================================
   // 设置操作
@@ -245,7 +225,6 @@ export function useAppState() {
     handleGenerateWeekly,
     handleExportCSV,
     handleImport,
-    handleBackupNow,
     handleUpdateSettings,
     filteredTasks,
     allTags,

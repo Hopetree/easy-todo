@@ -26,20 +26,13 @@ export interface TodoList {
 }
 
 // 应用设置
-export type AutoBackupFrequency = 'hourly' | 'daily' | 'weekly';
-
 export interface AppSettings {
   taskDefaultExpanded: boolean;   // 任务默认展开详情
   defaultPriority: TodoTask['priority'];
   appTitle: string;              // 插件标题，默认 "Easy Todo"
   defaultFilter: '' | 'all' | 'todo' | 'done';  // 默认筛选状态
   confirmBeforeDelete: boolean;   // 删除前确认
-  autoBackupEnabled: boolean;     // 自动备份开关
-  autoBackupFrequency: AutoBackupFrequency;  // 自动备份频率
-  autoBackupPath: string;         // 备份文件相对路径（相对于浏览器下载目录）
 }
-
-export const DEFAULT_AUTO_BACKUP_PATH = 'easy-todo-backups/easy-todo-autobackup.json';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   appTitle: 'Easy Todo',
@@ -47,9 +40,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultPriority: 'medium',
   defaultFilter: 'all',
   confirmBeforeDelete: true,
-  autoBackupEnabled: false,
-  autoBackupFrequency: 'daily',
-  autoBackupPath: DEFAULT_AUTO_BACKUP_PATH,
 };
 
 // 应用全局数据
@@ -59,19 +49,6 @@ export interface AppData {
   settings: AppSettings;
   version: number;
   exportedAt?: string;
-}
-
-// 自动备份状态
-export type BackupTrigger = 'alarm' | 'manual';
-
-export interface BackupMeta {
-  lastBackupAt: string | null;
-  lastStatus: 'success' | 'error' | null;
-  lastError?: string;
-  trigger?: BackupTrigger;
-  path?: string;          // 配置的相对下载路径
-  filename?: string;      // 实际下载文件的绝对路径
-  downloadId?: number;
 }
 
 // 应用视图

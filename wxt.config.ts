@@ -7,7 +7,7 @@ export default defineConfig({
   manifest: {
     name: 'Easy Todo',
     description: '浏览器插件 TODO 管理器',
-    permissions: ['storage', 'alarms', 'downloads', 'offscreen'],
+    permissions: [],
     icons: {
       16: 'icons/icon16.png',
       48: 'icons/icon48.png',

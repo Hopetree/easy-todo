@@ -1,6 +1,7 @@
 import type { AppData, ImportMode, TodoTask } from '@/types';
 import { DEFAULT_SETTINGS } from '@/types';
 import { sanitizeTask } from '@/services/storage';
+import { saveFileWithDefaultDirectory } from '@/services/exportDirectory';
 
 const FILE_PREFIX = 'easy-todo-backup';
 
@@ -54,9 +55,7 @@ function buildCSV(tasks: TodoTask[], listMap: Map<string, string>): string {
   return [CSV_HEADER.join(','), ...rows.map((r) => r.join(','))].join('\n');
 }
 
-function downloadCSV(csv: string, filename: string): void {
-  const bom = '﻿';
-  const blob = new Blob([bom + csv], { type: 'text/csv;charset=utf-8' });
+function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -67,12 +66,27 @@ function downloadCSV(csv: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-// 导出全部任务
-export function exportCSV(data: AppData): void {
+function downloadCSV(csv: string, filename: string): void {
+  const bom = '\uFEFF';
+  downloadBlob(new Blob([bom + csv], { type: 'text/csv;charset=utf-8' }), filename);
+}
+
+// 导出全部任务（数据管理页，支持默认导出目录）
+export async function exportCSV(data: AppData): Promise<void> {
   const listMap = new Map(data.lists.map((l) => [l.id, l.name]));
-  const csv = buildCSV(data.tasks, listMap);
+  const csv = `\uFEFF${buildCSV(data.tasks, listMap)}`;
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  downloadCSV(csv, `easy-todo-${dateStr}.csv`);
+  const filename = `easy-todo-${dateStr}.csv`;
+
+  const result = await saveFileWithDefaultDirectory({
+    fileName: filename,
+    content: csv,
+    mimeType: 'text/csv',
+    extension: '.csv',
+  });
+  if (result !== 'fallback') return;
+
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename);
 }
 
 // 导出指定任务列表
@@ -91,25 +105,26 @@ function escapeCSV(val: string): string {
 }
 
 // ============================================================
-// 导出 JSON
+// 导出 JSON（数据管理页，支持默认导出目录）
 // ============================================================
-export function exportData(data: AppData): void {
+export async function exportData(data: AppData): Promise<void> {
   const payload: AppData = {
     ...data,
     exportedAt: new Date().toISOString(),
   };
   const json = JSON.stringify(payload, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${FILE_PREFIX}-${dateStr}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const filename = `${FILE_PREFIX}-${dateStr}.json`;
+
+  const result = await saveFileWithDefaultDirectory({
+    fileName: filename,
+    content: json,
+    mimeType: 'application/json',
+    extension: '.json',
+  });
+  if (result !== 'fallback') return;
+
+  downloadBlob(new Blob([json], { type: 'application/json' }), filename);
 }
 
 // ============================================================
