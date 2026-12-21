@@ -2,17 +2,21 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
 import type { AppData } from '@/types';
 import { DATA_STORAGE_KEY, getStoredData } from '@/services/extensionStorage';
+import { initDownloadFilenameDeterminer } from '@/services/backupDownload';
 import {
   AUTO_BACKUP_ALARM_NAME,
   BACKUP_IF_DUE_MESSAGE,
   BACKUP_NOW_MESSAGE,
   performBackup,
+  recordBackupError,
   runBackupIfDue,
   runScheduledBackup,
   syncAutoBackupAlarm,
 } from '@/services/backup';
 
 export default defineBackground(() => {
+  initDownloadFilenameDeterminer();
+
   const syncAndCatchUp = () => {
     void syncAutoBackupAlarm().then(() => runBackupIfDue());
   };
@@ -50,12 +54,8 @@ export default defineBackground(() => {
       void (async () => {
         const targetData = data ?? (await getStoredData());
         if (!targetData) {
-          sendResponse({
-            lastBackupAt: null,
-            lastStatus: 'error',
-            lastError: '未找到可备份的数据',
-            trigger: 'manual',
-          });
+          const meta = await recordBackupError('未找到可备份的数据', 'manual');
+          sendResponse(meta);
           return;
         }
         const meta = await performBackup(targetData, 'manual');

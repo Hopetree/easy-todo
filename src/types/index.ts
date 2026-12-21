@@ -69,6 +69,9 @@ export interface BackupMeta {
   lastStatus: 'success' | 'error' | null;
   lastError?: string;
   trigger?: BackupTrigger;
+  path?: string;          // 配置的相对下载路径
+  filename?: string;      // 实际下载文件的绝对路径
+  downloadId?: number;
 }
 
 // 应用视图

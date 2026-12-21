@@ -53,7 +53,7 @@ Manifest 权限：`storage`（镜像数据/备份状态）、`alarms`（定时�
 3. `services/storage.ts` 的函数返回**新对象**（不可变），由 `useAppState` 的 `setData` 更新
 4. `useEffect` 监听 `data` 变化，自动 debounce 300ms 写入 localStorage，并镜像到 `chrome.storage.local`
 5. 导入时写入模式：`merge`（追加不冲突的 ID）或 `overwrite`（完全替换）
-6. 自动备份：设置页配置（开关、频率、相对下载目录的文件路径，默认 `easy-todo-backups/easy-todo-autobackup.json`）保存到 `AppData.settings`；background 监听 `chrome.storage.local` 变更同步 alarm，触发时按配置路径导出 JSON 到浏览器下载目录（`conflictAction: overwrite`）；下载使用 Blob URL（service worker 通过 offscreen 文档创建），并用 `downloads.search` 轮询确认 `state=complete` 且文件存在后才记录成功
+6. 自动备份：设置页配置（开关、频率、相对下载目录的文件路径，默认 `easy-todo-backups/easy-todo-autobackup.json`）保存到 `AppData.settings`；background 监听 `chrome.storage.local` 变更同步 alarm，触发时按配置路径导出 JSON 到浏览器下载目录（`conflictAction: overwrite`）；下载使用 Blob URL（service worker 通过 offscreen 文档创建），并用 `downloads.search` 轮询确认 `state=complete`、文件存在且实际路径与配置一致后才记录成功；通过 `downloads.onDeterminingFilename` 重新声明配置路径，避免被其他下载管理扩展的监听器覆盖；最近一次备份结果（自动/手动、成功/失败、时间、路径、失败原因）保存在 `chrome.storage.local` 的 `easy-todo-auto-backup-meta` 并在设置页展示
 
 ## 数据版本
 

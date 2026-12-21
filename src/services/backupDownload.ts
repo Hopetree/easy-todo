@@ -28,8 +28,41 @@ export interface OffscreenCreateBlobUrlResponse {
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 250;
 
+// blob URL → 期望的相对下载路径，用于 onDeterminingFilename 重新声明文件名
+const pendingFilenames = new Map<string, string>();
+let filenameDeterminerInitialized = false;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizePath(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+function matchesExpectedFilename(actual: string, expected: string): boolean {
+  if (!actual) return false;
+  const a = normalizePath(actual);
+  const e = normalizePath(expected);
+  return a === e || a.endsWith('/' + e);
+}
+
+// Chrome 规定：只要有任何扩展监听 onDeterminingFilename，downloads.download 的 filename 参数就会被忽略。
+// 注册我们自己的监听，为备份下载重新声明配置的相对路径。
+export function initDownloadFilenameDeterminer(): void {
+  if (filenameDeterminerInitialized) return;
+  const event = browser.downloads?.onDeterminingFilename;
+  if (!event?.addListener) return;
+  filenameDeterminerInitialized = true;
+
+  event.addListener((item, suggest) => {
+    const filename = pendingFilenames.get(item.url);
+    if (filename) {
+      suggest({ filename, conflictAction: 'overwrite' });
+    } else {
+      suggest();
+    }
+  });
 }
 
 function encodeBase64Utf8(text: string): string {
@@ -42,8 +75,11 @@ function encodeBase64Utf8(text: string): string {
   return btoa(binary);
 }
 
-// 轮询 downloads.search，只有 state=complete 且文件实际存在才算成功
-export async function waitForDownloadCompletion(downloadId: number): Promise<DownloadResult> {
+// 轮询 downloads.search，只有 state=complete 且文件实际存在、路径匹配才算成功
+export async function waitForDownloadCompletion(
+  downloadId: number,
+  expectedFilename?: string,
+): Promise<DownloadResult> {
   const deadline = Date.now() + DOWNLOAD_TIMEOUT_MS;
 
   while (Date.now() < deadline) {
@@ -57,6 +93,14 @@ export async function waitForDownloadCompletion(downloadId: number): Promise<Dow
             return {
               ok: false,
               error: '下载完成但文件未写入磁盘',
+              downloadId,
+              filename: item.filename,
+            };
+          }
+          if (expectedFilename && !matchesExpectedFilename(item.filename, expectedFilename)) {
+            return {
+              ok: false,
+              error: `下载路径与配置不一致：实际保存为 ${item.filename || '未知路径'}（可能被其他下载管理扩展修改）`,
               downloadId,
               filename: item.filename,
             };
@@ -84,6 +128,7 @@ export async function waitForDownloadCompletion(downloadId: number): Promise<Dow
 }
 
 async function downloadWithUrl(url: string, filename: string): Promise<DownloadResult> {
+  pendingFilenames.set(url, filename);
   try {
     const downloadId = await browser.downloads.download({
       url,
@@ -91,9 +136,11 @@ async function downloadWithUrl(url: string, filename: string): Promise<DownloadR
       conflictAction: 'overwrite',
       saveAs: false,
     });
-    return await waitForDownloadCompletion(downloadId);
+    return await waitForDownloadCompletion(downloadId, filename);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    pendingFilenames.delete(url);
   }
 }
 

@@ -47,31 +47,64 @@ let backupInFlight: Promise<BackupMeta> | null = null;
 
 async function executeBackup(data: AppData, trigger: BackupTrigger): Promise<BackupMeta> {
   const startedAt = new Date().toISOString();
+  const configuredPath = data.settings?.autoBackupPath ?? AUTO_BACKUP_PATH;
+  const normalizedPath = normalizeAutoBackupPath(configuredPath);
   let meta: BackupMeta;
 
   try {
-    const configuredPath = data.settings?.autoBackupPath ?? AUTO_BACKUP_PATH;
-    const filename = normalizeAutoBackupPath(configuredPath);
-    if (!filename) {
+    if (!normalizedPath) {
       throw new Error('自动备份路径无效，请使用相对于下载目录的路径');
     }
 
     const payload = JSON.stringify({ ...data, exportedAt: startedAt }, null, 2);
-    const result = await downloadBackupFile(payload, filename);
-    if (!result.ok) {
-      throw new Error(result.error ?? '下载失败');
-    }
+    const result = await downloadBackupFile(payload, normalizedPath);
 
-    meta = { lastBackupAt: new Date().toISOString(), lastStatus: 'success', trigger };
+    if (result.ok) {
+      meta = {
+        lastBackupAt: new Date().toISOString(),
+        lastStatus: 'success',
+        trigger,
+        path: normalizedPath,
+        filename: result.filename,
+        downloadId: result.downloadId,
+      };
+    } else {
+      meta = {
+        lastBackupAt: new Date().toISOString(),
+        lastStatus: 'error',
+        lastError: result.error ?? '下载失败',
+        trigger,
+        path: normalizedPath,
+        filename: result.filename,
+        downloadId: result.downloadId,
+      };
+    }
   } catch (e) {
     meta = {
       lastBackupAt: new Date().toISOString(),
       lastStatus: 'error',
       lastError: e instanceof Error ? e.message : String(e),
       trigger,
+      path: normalizedPath ?? configuredPath,
     };
   }
 
+  await setBackupMeta(meta);
+  return meta;
+}
+
+export async function recordBackupError(
+  error: string,
+  trigger: BackupTrigger,
+  path?: string,
+): Promise<BackupMeta> {
+  const meta: BackupMeta = {
+    lastBackupAt: new Date().toISOString(),
+    lastStatus: 'error',
+    lastError: error,
+    trigger,
+    path,
+  };
   await setBackupMeta(meta);
   return meta;
 }
@@ -150,7 +183,10 @@ export async function syncAutoBackupAlarm(dataOverride?: AppData | null): Promis
 export async function runScheduledBackup(): Promise<void> {
   try {
     const data = await getStoredData();
-    if (!data) return;
+    if (!data) {
+      await recordBackupError('未找到可备份的数据', 'alarm');
+      return;
+    }
 
     const enabled = data.settings?.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
     if (!enabled) {
@@ -161,6 +197,7 @@ export async function runScheduledBackup(): Promise<void> {
     await performBackup(data, 'alarm');
   } catch (e) {
     console.warn('[easy-todo] 自动备份执行失败:', e);
+    await recordBackupError(e instanceof Error ? e.message : String(e), 'alarm');
   }
 }
 
@@ -182,5 +219,6 @@ export async function runBackupIfDue(dataOverride?: AppData | null): Promise<voi
     await performBackup(data, 'alarm');
   } catch (e) {
     console.warn('[easy-todo] 检查补备份失败:', e);
+    await recordBackupError(e instanceof Error ? e.message : String(e), 'alarm');
   }
 }

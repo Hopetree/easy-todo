@@ -29,6 +29,7 @@ function formatBackupTime(iso?: string | null): string {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
     hour12: false,
   });
 }
@@ -73,12 +74,19 @@ export function Settings({ settings, onUpdateSettings, onBackupNow, onBack }: Pr
 
   const backupEnabled = s.autoBackupEnabled ?? DEFAULT_SETTINGS.autoBackupEnabled;
   const backupFrequency = s.autoBackupFrequency ?? DEFAULT_SETTINGS.autoBackupFrequency;
+  const backupTriggerLabel =
+    backupMeta?.trigger === 'manual'
+      ? '手动备份'
+      : backupMeta?.trigger === 'alarm'
+        ? '自动备份'
+        : '备份';
   const backupStatusText =
     backupMeta?.lastStatus === 'success'
-      ? `上次备份：${formatBackupTime(backupMeta.lastBackupAt)}`
+      ? `成功 · ${backupTriggerLabel} · ${formatBackupTime(backupMeta.lastBackupAt)}`
       : backupMeta?.lastStatus === 'error'
-        ? `上次备份失败：${backupMeta.lastError ?? '未知错误'}（${formatBackupTime(backupMeta.lastBackupAt)}）`
-        : '尚未备份';
+        ? `失败 · ${backupTriggerLabel} · ${formatBackupTime(backupMeta.lastBackupAt)}`
+        : '暂无备份记录';
+  const backupSavedPath = backupMeta?.filename ?? backupMeta?.path;
 
   return (
     <div className={styles.container}>
@@ -266,12 +274,33 @@ export function Settings({ settings, onUpdateSettings, onBackupNow, onBack }: Pr
 
             <div className={styles.row}>
               <div className={styles.label}>
-                <span className={styles.labelText}>立即备份</span>
+                <span className={styles.labelText}>最近一次备份</span>
                 <span
-                  className={`${styles.labelHint} ${backupMeta?.lastStatus === 'error' ? styles.labelHintError : ''}`}
+                  className={`${styles.labelHint} ${
+                    backupMeta?.lastStatus === 'error'
+                      ? styles.labelHintError
+                      : backupMeta?.lastStatus === 'success'
+                        ? styles.labelHintSuccess
+                        : ''
+                  }`}
                 >
                   {backupStatusText}
                 </span>
+                {backupMeta?.lastStatus && backupSavedPath && (
+                  <span className={styles.labelHint}>文件：{backupSavedPath}</span>
+                )}
+                {backupMeta?.lastStatus === 'error' && backupMeta.lastError && (
+                  <span className={`${styles.labelHint} ${styles.labelHintError}`}>
+                    原因：{backupMeta.lastError}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className={styles.row}>
+              <div className={styles.label}>
+                <span className={styles.labelText}>立即备份</span>
+                <span className={styles.labelHint}>手动执行一次备份并校验文件落盘</span>
               </div>
               <button
                 type="button"
